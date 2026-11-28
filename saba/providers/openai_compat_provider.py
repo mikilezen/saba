@@ -1856,21 +1856,29 @@ class OpenAICompatProvider(LLMProvider):
         provider_context: ProviderCallContext | None,
     ) -> dict[str, Any]:
         tool_names_by_id: dict[str, str] = {}
-        for message in kwargs["messages"]:
+        raw_messages = cast(list[dict[str, Any]], kwargs.get("messages") or [])
+        for message in raw_messages:
             if message.get("role") != "assistant":
                 continue
-            for tool_call in message.get("tool_calls") or []:
+            raw_tool_calls = message.get("tool_calls")
+            if not isinstance(raw_tool_calls, list):
+                continue
+            for tool_call in cast(list[object], raw_tool_calls):
                 if not isinstance(tool_call, dict):
                     continue
                 tc_dict = cast(dict[str, Any], tool_call)
                 function = tc_dict.get("function")
                 tool_id = tc_dict.get("id")
-                name = function.get("name") if isinstance(function, dict) else None
+                name = (
+                    cast(dict[str, Any], function).get("name")
+                    if isinstance(function, dict)
+                    else None
+                )
                 if isinstance(tool_id, str) and isinstance(name, str):
                     tool_names_by_id[tool_id] = name
 
         native_messages: list[dict[str, Any]] = []
-        for message in kwargs["messages"]:
+        for message in raw_messages:
             native_message = dict(message)
             role = native_message.get("role")
             if role == "assistant" and isinstance(native_message.get("tool_calls"), list):
@@ -1943,11 +1951,12 @@ class OpenAICompatProvider(LLMProvider):
 
     @staticmethod
     def _parse_ollama_native_response(data: dict[str, Any]) -> LLMResponse:
-        message = data.get("message") if isinstance(data.get("message"), dict) else {}
-        msg_dict = cast(dict[str, Any], message)
-        raw_calls = msg_dict.get("tool_calls") if isinstance(msg_dict.get("tool_calls"), list) else []
+        raw_message = data.get("message")
+        msg_dict = cast(dict[str, Any], raw_message) if isinstance(raw_message, dict) else {}
+        raw_calls_obj = msg_dict.get("tool_calls")
+        raw_calls = cast(list[object], raw_calls_obj) if isinstance(raw_calls_obj, list) else []
         calls: list[ToolCallRequest] = []
-        for item in cast(list[object], raw_calls):
+        for item in raw_calls:
             if not isinstance(item, dict):
                 continue
             item_dict = cast(dict[str, Any], item)
@@ -2007,10 +2016,14 @@ class OpenAICompatProvider(LLMProvider):
             if not stream:
                 resp = await http.post(url, json=payload, headers=headers)
                 resp.raise_for_status()
-                data = resp.json()
-                if isinstance(data, dict) and data.get("error"):
-                    raise RuntimeError(str(data["error"]))
-                return self._parse_ollama_native_response(cast(dict[str, Any], data))
+                data: object = resp.json()
+                if isinstance(data, dict):
+                    data_dict = cast(dict[str, Any], data)
+                    err = data_dict.get("error")
+                    if err:
+                        raise RuntimeError(str(err))
+                    return self._parse_ollama_native_response(data_dict)
+                return self._parse_ollama_native_response({})
 
             content_parts: list[str] = []
             thinking_parts: list[str] = []

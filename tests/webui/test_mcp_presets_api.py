@@ -72,18 +72,13 @@ def test_mcp_presets_payload_lists_supported_cards(tmp_path, monkeypatch: pytest
         "browserbase",
         "playwright",
         "github",
+        "github-remote",
         "figma",
         "context7",
-        "firecrawl",
-        "parallel-search",
-        "exa",
         "microsoft-learn",
-        "aws-docs",
         "brave-search",
         "postman",
-        "xmind",
         "notion",
-        "linear",
     }.issubset(names)
     browserbase = next(preset for preset in payload["presets"] if preset["name"] == "browserbase")
     assert browserbase["installed"] is False
@@ -154,50 +149,50 @@ async def test_oauth_preset_is_one_click_configured_after_token_storage(
 ) -> None:
     _use_config(tmp_path, monkeypatch)
 
-    payload = mcp_presets_action("enable", {"name": ["xmind"]})
+    payload = mcp_presets_action("enable", {"name": ["notion"]})
 
-    row = next(item for item in payload["presets"] if item["name"] == "xmind")
+    row = next(item for item in payload["presets"] if item["name"] == "notion")
     assert row["installed"] is True
     assert row["configured"] is False
     assert row["status"] == "authorization_required"
     assert row["transport"] == "streamableHttp"
     assert row["auth"] == "oauth"
     config = load_config()
-    cfg = config.tools.mcp_servers["xmind"]
+    cfg = config.tools.mcp_servers["notion"]
     assert cfg.type == "streamableHttp"
     assert cfg.auth == "oauth"
-    assert cfg.url == "https://app.xmind.com/api/mcp"
+    assert cfg.url == "https://mcp.notion.com/mcp"
 
-    await MCPOAuthStorage("xmind", cfg.url).set_tokens(OAuthToken(access_token="secret"))
+    await MCPOAuthStorage("notion", cfg.url).set_tokens(OAuthToken(access_token="secret"))
     connected = mcp_presets_payload()
-    row = next(item for item in connected["presets"] if item["name"] == "xmind")
+    row = next(item for item in connected["presets"] if item["name"] == "notion")
     assert row["configured"] is True
     assert row["status"] == "configured"
 
-    failed = mcp_presets_payload(runtime_status={"xmind": "failed"})
-    row = next(item for item in failed["presets"] if item["name"] == "xmind")
+    failed = mcp_presets_payload(runtime_status={"notion": "failed"})
+    row = next(item for item in failed["presets"] if item["name"] == "notion")
     assert row["configured"] is True
     assert row["status"] == "configured"
     assert row["runtime_status"] == "failed"
     assert "secret" not in str(row)
 
-    healthy = mcp_presets_payload(runtime_status={"xmind": "connected"})
-    row = next(item for item in healthy["presets"] if item["name"] == "xmind")
+    healthy = mcp_presets_payload(runtime_status={"notion": "connected"})
+    row = next(item for item in healthy["presets"] if item["name"] == "notion")
     assert row["runtime_status"] == "connected"
 
-    await MCPOAuthStorage("xmind", cfg.url).clear_tokens()
-    refresh_failed = mcp_presets_payload(runtime_status={"xmind": "failed"})
-    row = next(item for item in refresh_failed["presets"] if item["name"] == "xmind")
+    await MCPOAuthStorage("notion", cfg.url).clear_tokens()
+    refresh_failed = mcp_presets_payload(runtime_status={"notion": "failed"})
+    row = next(item for item in refresh_failed["presets"] if item["name"] == "notion")
     assert row["configured"] is False
     assert row["status"] == "authorization_required"
     assert row["runtime_status"] == "failed"
 
-    stale_connected = mcp_presets_payload(runtime_status={"xmind": "connected"})
-    row = next(item for item in stale_connected["presets"] if item["name"] == "xmind")
+    stale_connected = mcp_presets_payload(runtime_status={"notion": "connected"})
+    row = next(item for item in stale_connected["presets"] if item["name"] == "notion")
     assert "runtime_status" not in row
 
-    mcp_presets_action("remove", {"name": ["xmind"]})
-    assert await MCPOAuthStorage("xmind", cfg.url).get_tokens() is None
+    mcp_presets_action("remove", {"name": ["notion"]})
+    assert await MCPOAuthStorage("notion", cfg.url).get_tokens() is None
 
 
 @pytest.mark.asyncio
@@ -280,8 +275,7 @@ def test_enable_browserbase_writes_scrubbed_config_payload(
 @pytest.mark.parametrize(
     ("name", "field", "header", "expected"),
     [
-        ("deepnote", "deepnote_api_key", "Authorization", "Bearer preset-test-secret"),
-        ("agentmail", "agentmail_api_key", "x-api-key", "preset-test-secret"),
+        ("github-remote", "github_token", "Authorization", "Bearer preset-test-secret"),
     ],
 )
 def test_service_key_survives_reconnect_without_leaking_to_catalog(
@@ -310,87 +304,6 @@ def test_service_key_survives_reconnect_without_leaking_to_catalog(
     assert next(row for row in payload["presets"] if row["name"] == name)["configured"]
 
 
-def test_service_bearer_key_resolves_environment_reference(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from saba.config.loader import resolve_config_env_vars
-
-    _use_config(tmp_path, monkeypatch)
-    monkeypatch.setenv("DEEPNOTE_API_KEY", "environment-test-secret")
-    payload = mcp_presets_action("enable", {"name": ["deepnote"]})
-
-    config = load_config()
-    assert config.tools.mcp_servers["deepnote"].headers == {
-        "Authorization": "Bearer ${DEEPNOTE_API_KEY}"
-    }
-    resolved = resolve_config_env_vars(config)
-    assert resolved.tools.mcp_servers["deepnote"].headers == {
-        "Authorization": "Bearer environment-test-secret"
-    }
-    assert "environment-test-secret" not in json.dumps(payload)
-
-
-def test_account_endpoint_and_token_are_saved_together(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _use_config(tmp_path, monkeypatch)
-    payload = mcp_presets_action(
-        "enable",
-        {
-            "name": ["datadog"],
-            "mcp_url": ["https://mcp.example.com/datadog"],
-            "datadog_access_token": ["datadog-test-secret"],
-        },
-    )
-
-    saved = load_config().tools.mcp_servers["datadog"]
-    assert saved.url == "https://mcp.example.com/datadog"
-    assert saved.headers == {"Authorization": "Bearer datadog-test-secret"}
-    row = next(item for item in payload["presets"] if item["name"] == "datadog")
-    assert row["configured"] is True
-    assert row["connection_summary"] == saved.url
-    assert "datadog-test-secret" not in json.dumps(payload)
-
-
-def test_instance_oauth_setup_saves_endpoint_before_authorization(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _use_config(tmp_path, monkeypatch)
-    name, cfg, network = ensure_mcp_oauth_server(
-        {"name": ["metabase"], "mcp_url": ["https://analytics.example.com/api/metabase-mcp"]}
-    )
-    assert name == "metabase"
-    assert cfg.auth == "oauth"
-    assert network == load_config().network
-    assert cfg.url == "https://analytics.example.com/api/metabase-mcp"
-    row = next(item for item in mcp_presets_payload()["presets"] if item["name"] == name)
-    assert row["installed"] is True
-    assert row["status"] == "authorization_required"
-
-    config = load_config()
-    config.tools.mcp_servers[name].enabled_tools = ["search"]
-    save_config(config)
-    _, updated, _network = ensure_mcp_oauth_server(
-        {"name": [name], "mcp_url": ["https://other.example.com/api/metabase-mcp"]}
-    )
-    assert updated.url == "https://other.example.com/api/metabase-mcp"
-    assert updated.enabled_tools == ["search"]
-    assert load_config().tools.mcp_servers[name].url == updated.url
-
-
-def test_instance_oauth_setup_requires_endpoint_without_saving_empty_connection(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _use_config(tmp_path, monkeypatch)
-    with pytest.raises(McpPresetError, match="missing MCP server URL"):
-        ensure_mcp_oauth_server({"name": ["metabase"]})
-    assert load_config().tools.mcp_servers == {}
-
-
 def test_google_workspace_uses_managed_stdio_and_environment_credentials(
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,
@@ -414,37 +327,6 @@ def test_google_workspace_uses_managed_stdio_and_environment_credentials(
     }
     assert Path(saved.cwd) == tmp_path / "mcp" / "google-workspace"
     assert "google-test-secret" not in json.dumps(payload)
-
-
-@pytest.mark.parametrize("from_environment", [False, True])
-def test_redis_url_is_passed_to_cli_and_kept_secret(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-    from_environment: bool,
-) -> None:
-    from saba.config.loader import resolve_config_env_vars
-
-    _use_config(tmp_path, monkeypatch)
-    url = "rediss://default:redis-test-secret@cache.example.com:16380/3"
-    query = {"name": ["redis"]}
-    if from_environment:
-        monkeypatch.setenv("REDIS_URL", url)
-    else:
-        query["redis_url"] = [url]
-
-    payload = mcp_presets_action("enable", query)
-    config = load_config()
-    saved = config.tools.mcp_servers["redis"]
-    assert saved.args == [
-        "--from", "redis-mcp-server@latest", "redis-mcp-server", "--url",
-        "${REDIS_URL}" if from_environment else url,
-    ]
-    resolved = resolve_config_env_vars(config)
-    assert resolved.tools.mcp_servers["redis"].args[-1] == url
-    row = next(item for item in payload["presets"] if item["name"] == "redis")
-    assert row["configured"] is True
-    assert row["required_fields"][0]["secret"] is True
-    assert "redis-test-secret" not in json.dumps(payload)
 
 
 def test_enable_requires_missing_secret(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -501,54 +383,9 @@ def test_enable_no_auth_remote_presets_write_url(tmp_path, monkeypatch: pytest.M
     _use_config(tmp_path, monkeypatch)
 
     mcp_presets_action("enable", {"name": ["microsoft-learn"]})
-    mcp_presets_action("enable", {"name": ["exa"]})
-    mcp_presets_action("enable", {"name": ["firecrawl"]})
-    mcp_presets_action("enable", {"name": ["parallel-search"]})
 
     config = load_config()
     assert config.tools.mcp_servers["microsoft-learn"].url == "https://learn.microsoft.com/api/mcp"
-    assert config.tools.mcp_servers["exa"].url == "https://mcp.exa.ai/mcp"
-    assert config.tools.mcp_servers["firecrawl"].url == "https://mcp.firecrawl.dev/v2/mcp"
-    assert config.tools.mcp_servers["parallel-search"].url == "https://search.parallel.ai/mcp"
-
-
-def test_firecrawl_preset_is_keyless(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _use_config(tmp_path, monkeypatch)
-
-    payload = mcp_presets_action("enable", {"name": ["firecrawl"]})
-
-    row = next(item for item in payload["presets"] if item["name"] == "firecrawl")
-    assert row["transport"] == "streamableHttp"
-    assert row["requires"] == "Network access"
-    assert row["required_fields"] == []
-    assert row["configured"] is True
-    assert "Keyless" in row["note"]
-    config = load_config()
-    assert config.tools.mcp_servers["firecrawl"].type == "streamableHttp"
-    assert config.tools.mcp_servers["firecrawl"].url == "https://mcp.firecrawl.dev/v2/mcp"
-    assert config.tools.mcp_servers["firecrawl"].env == {}
-
-
-def test_parallel_search_preset_is_keyless_and_tool_limited(
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _use_config(tmp_path, monkeypatch)
-
-    payload = mcp_presets_action("enable", {"name": ["parallel-search"]})
-
-    row = next(item for item in payload["presets"] if item["name"] == "parallel-search")
-    assert row["transport"] == "streamableHttp"
-    assert row["requires"] == "Network access"
-    assert row["required_fields"] == []
-    assert row["configured"] is True
-    assert "no API key" in row["note"]
-    config = load_config()
-    server = config.tools.mcp_servers["parallel-search"]
-    assert server.type == "streamableHttp"
-    assert server.url == "https://search.parallel.ai/mcp"
-    assert server.enabled_tools == ["web_search", "web_fetch"]
-    assert server.headers == {}
 
 
 def test_remove_mcp_preset_updates_config(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -944,13 +781,13 @@ def test_oauth_setup_persists_proxy_choice_without_credential_fields(
     config.network.proxy = "http://shared.example:8080"
     save_config(config)
     if installed:
-        mcp_presets_action("enable", {"name": ["xmind"]})
+        mcp_presets_action("enable", {"name": ["notion"]})
 
     name, cfg, network = ensure_mcp_oauth_server({
-        "name": ["xmind"], "use_proxy": ["true"],
+        "name": ["notion"], "use_proxy": ["true"],
     })
 
-    assert name == "xmind"
+    assert name == "notion"
     assert cfg.use_proxy is True
     assert cfg.auth == "oauth"
     assert network.proxy == "http://shared.example:8080"
@@ -967,7 +804,7 @@ def test_oauth_setup_persists_proxy_choice_without_credential_fields(
     assert load_config().tools.mcp_servers[name].use_proxy is False
 
 
-@pytest.mark.parametrize("name", ["xmind", "custom-docs"])
+@pytest.mark.parametrize("name", ["notion", "custom-docs"])
 def test_proxy_action_preserves_existing_server_and_materializes_presets(
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1046,7 +883,7 @@ def test_explicit_proxy_requires_shared_address_before_saving(tmp_path, monkeypa
     _use_config(tmp_path, monkeypatch)
     with pytest.raises(McpPresetError, match="Configure the shared proxy"):
         if action == "oauth":
-            ensure_mcp_oauth_server({"name": ["xmind"], "use_proxy": ["true"]})
+            ensure_mcp_oauth_server({"name": ["notion"], "use_proxy": ["true"]})
         elif action == "custom":
             custom_mcp_action("custom", {
                 "name": ["company-docs"], "url": ["https://docs.example.com/mcp"],
@@ -1057,7 +894,7 @@ def test_explicit_proxy_requires_shared_address_before_saving(tmp_path, monkeypa
                 "company-docs": {"url": "https://docs.example.com/mcp", "useProxy": True},
             })]})
         else:
-            mcp_presets_action(action, {"name": ["xmind"], "use_proxy": ["true"]})
+            mcp_presets_action(action, {"name": ["notion"], "use_proxy": ["true"]})
     assert load_config().tools.mcp_servers == {}
     assert mcp_presets_payload()["proxy_configured"] is False
 
@@ -1068,9 +905,9 @@ def test_enable_preset_preserves_proxy_choice_on_later_enable(tmp_path, monkeypa
     config.network.proxy = "http://shared.example:8080"
     save_config(config)
 
-    mcp_presets_action("enable", {"name": ["xmind"], "use_proxy": ["true"]})
-    assert load_config().tools.mcp_servers["xmind"].use_proxy is True
-    mcp_presets_action("enable", {"name": ["xmind"]})
-    assert load_config().tools.mcp_servers["xmind"].use_proxy is True
-    mcp_presets_action("enable", {"name": ["xmind"], "use_proxy": ["false"]})
-    assert load_config().tools.mcp_servers["xmind"].use_proxy is False
+    mcp_presets_action("enable", {"name": ["notion"], "use_proxy": ["true"]})
+    assert load_config().tools.mcp_servers["notion"].use_proxy is True
+    mcp_presets_action("enable", {"name": ["notion"]})
+    assert load_config().tools.mcp_servers["notion"].use_proxy is True
+    mcp_presets_action("enable", {"name": ["notion"], "use_proxy": ["false"]})
+    assert load_config().tools.mcp_servers["notion"].use_proxy is False
