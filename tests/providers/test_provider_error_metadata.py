@@ -93,3 +93,38 @@ def test_anthropic_handle_error_marks_connection_kind() -> None:
 def test_is_arrearage_response(expected: bool, kwargs: dict) -> None:
     response = LLMResponse(finish_reason="error", **{"content": "boom", **kwargs})
     assert LLMProvider.is_arrearage_response(response) is expected
+
+
+def test_openai_handle_error_marks_ollama_context_window_exceeded() -> None:
+    class FakeBadRequestError(Exception):
+        pass
+
+    err = FakeBadRequestError("Bad request")
+    err.status_code = 400
+    err.body = {
+        "message": (
+            "the prompt is longer than the context length currently available to the model; "
+            "shorten the prompt, adjust the context length in settings, or use a model with a "
+            "longer context length"
+        )
+    }
+
+    response = OpenAICompatProvider._handle_error(err)
+
+    assert response.finish_reason == "error"
+    assert response.error_status_code == 400
+    assert response.error_kind == "context_window_exceeded"
+    assert response.error_should_retry is False
+    assert LLMProvider.is_context_window_exceeded_response(response) is True
+
+
+@pytest.mark.parametrize("expected, kwargs", [
+    (True, {"error_kind": "context_window_exceeded"}),
+    (True, {"error_code": "context_length_exceeded"}),
+    (True, {"content": "This model's maximum context length is 8192 tokens."}),
+    (True, {"content": "Error: {'message': 'the prompt is longer than the context length'}"}),
+    (False, {"error_status_code": 400, "content": "invalid parameter"}),
+])
+def test_is_context_window_exceeded_response(expected: bool, kwargs: dict) -> None:
+    response = LLMResponse(finish_reason="error", **{"content": "boom", **kwargs})
+    assert LLMProvider.is_context_window_exceeded_response(response) is expected
