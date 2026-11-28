@@ -171,6 +171,39 @@ async def test_llm_arrearage_error_surfaces_clear_message():
 
 
 @pytest.mark.asyncio
+async def test_llm_context_window_exceeded_error_surfaces_clear_message():
+    """Context-length errors (e.g. Ollama) yield a clear actionable message."""
+    from saba.agent.runner import _CONTEXT_WINDOW_EXCEEDED_ERROR_MESSAGE, AgentRunner
+
+    provider = MagicMock(spec=LLMProvider)
+    provider.chat_stream_with_retry = AsyncMock(return_value=LLMResponse(
+        content=(
+            "Error: {'message': 'the prompt is longer than the context length currently "
+            "available to the model; shorten the prompt, adjust the context length in "
+            "settings, or use a model with a longer context lengt"
+        ),
+        finish_reason="error",
+        error_status_code=400,
+        error_kind="context_window_exceeded",
+        error_should_retry=False,
+    ))
+    tools = MagicMock()
+    tools.get_definitions.return_value = []
+
+    runner = AgentRunner()
+    result = await runner.run(make_run_spec(provider,
+        initial_messages=[{"role": "user", "content": "hello"}],
+        tools=tools,
+        model="ollama/llama3.2",
+        max_iterations=5,
+        max_tool_result_chars=_MAX_TOOL_RESULT_CHARS,
+    ))
+
+    assert result.stop_reason == "error"
+    assert result.final_content == _CONTEXT_WINDOW_EXCEEDED_ERROR_MESSAGE
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("finish_reason", "expected_stop_reason"),
     [

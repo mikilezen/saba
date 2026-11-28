@@ -77,6 +77,11 @@ _ARREARAGE_ERROR_MESSAGE = (
     "The AI provider rejected the request because the API key is out of quota or the "
     "account is in arrears. Please top up / check the billing status of your API key and try again."
 )
+_CONTEXT_WINDOW_EXCEEDED_ERROR_MESSAGE = (
+    "The AI model rejected the request because the prompt is longer than its available "
+    "context length. Shorten the prompt, start a new session, increase the context length "
+    "in your model or Ollama settings, or switch to a model with a larger context window."
+)
 _PERSISTED_MODEL_ERROR_PLACEHOLDER = "[Assistant reply unavailable due to model error.]"
 _MAX_EMPTY_RETRIES = 2
 _MAX_LENGTH_RECOVERIES = 3
@@ -759,6 +764,8 @@ class AgentRunner:
             if response.finish_reason == "error":
                 if LLMProvider.is_arrearage_response(response):
                     final_content = _ARREARAGE_ERROR_MESSAGE
+                elif LLMProvider.is_context_window_exceeded_response(response):
+                    final_content = _CONTEXT_WINDOW_EXCEEDED_ERROR_MESSAGE
                 else:
                     final_content = clean or spec.error_message or _DEFAULT_ERROR_MESSAGE
                 stop_reason = "error"

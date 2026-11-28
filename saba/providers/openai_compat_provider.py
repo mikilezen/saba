@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import importlib.util
 import json
@@ -20,6 +21,7 @@ from ipaddress import ip_address
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlparse
 
+import httpx
 from loguru import logger
 
 from saba.providers.base import (
@@ -1712,12 +1714,25 @@ class OpenAICompatProvider(LLMProvider):
                 elif lowered == "false":
                     should_retry = False
 
+        payload_text = (
+            payload if isinstance(payload, str) else str(payload) if payload is not None else ""
+        )
+        detail_text = f"{payload_text} {e}".strip()
+
         error_kind: str | None = None
         error_name = e.__class__.__name__.lower()
         if "timeout" in error_name:
             error_kind = "timeout"
         elif "connection" in error_name:
             error_kind = "connection"
+        elif LLMProvider.is_context_window_exceeded_error(
+            error_type=error_type,
+            error_code=error_code,
+            text=detail_text,
+        ):
+            error_kind = "context_window_exceeded"
+            if should_retry is None:
+                should_retry = False
 
         return {
             "error_status_code": int(status_code) if status_code is not None else None,
@@ -1788,6 +1803,261 @@ class OpenAICompatProvider(LLMProvider):
             provider_context=provider_context,
         )
 
+    def _is_ollama_context_fallback_candidate(self, exc: Exception) -> bool:
+        return bool(
+            self._spec
+            and self._spec.name == "ollama"
+            and self._extract_error_metadata(exc).get("error_kind") == "context_window_exceeded"
+        )
+
+    def _ollama_native_chat_url(self) -> str:
+        base = (
+            self._effective_base
+            or (self._spec.default_api_base if self._spec else None)
+            or "http://localhost:11434/v1"
+        ).rstrip("/")
+        if base.endswith("/v1"):
+            base = base[:-3]
+        return f"{base}/api/chat"
+
+    @staticmethod
+    def _ollama_native_num_ctx(
+        kwargs: dict[str, Any],
+        provider_context: ProviderCallContext | None,
+    ) -> int:
+        max_tokens = kwargs.get("max_tokens", kwargs.get("max_completion_tokens"))
+        output_budget = max_tokens if isinstance(max_tokens, int) and max_tokens > 0 else 4096
+        serialized = json.dumps(
+            {
+                "messages": kwargs.get("messages") or [],
+                "tools": kwargs.get("tools") or [],
+            },
+            ensure_ascii=False,
+        )
+        estimated_prompt_tokens = max(1, len(serialized) // 3)
+        needed = estimated_prompt_tokens + output_budget + 2048
+        rounded = ((max(16384, needed) + 4095) // 4096) * 4096
+        configured_window = (
+            provider_context.context_window_tokens
+            if provider_context is not None
+            and isinstance(provider_context.context_window_tokens, int)
+            and provider_context.context_window_tokens > 0
+            else None
+        )
+        if configured_window is not None and rounded > configured_window:
+            return configured_window
+        return rounded
+
+    def _ollama_native_payload(
+        self,
+        kwargs: dict[str, Any],
+        *,
+        stream: bool,
+        provider_context: ProviderCallContext | None,
+    ) -> dict[str, Any]:
+        tool_names_by_id: dict[str, str] = {}
+        for message in kwargs["messages"]:
+            if message.get("role") != "assistant":
+                continue
+            for tool_call in message.get("tool_calls") or []:
+                if not isinstance(tool_call, dict):
+                    continue
+                tc_dict = cast(dict[str, Any], tool_call)
+                function = tc_dict.get("function")
+                tool_id = tc_dict.get("id")
+                name = function.get("name") if isinstance(function, dict) else None
+                if isinstance(tool_id, str) and isinstance(name, str):
+                    tool_names_by_id[tool_id] = name
+
+        native_messages: list[dict[str, Any]] = []
+        for message in kwargs["messages"]:
+            native_message = dict(message)
+            role = native_message.get("role")
+            if role == "assistant" and isinstance(native_message.get("tool_calls"), list):
+                converted_calls: list[dict[str, Any]] = []
+                for tc in native_message["tool_calls"]:
+                    if not isinstance(tc, dict):
+                        continue
+                    tc_dict = cast(dict[str, Any], tc)
+                    fn = tc_dict.get("function")
+                    if not isinstance(fn, dict):
+                        continue
+                    fn_dict = cast(dict[str, Any], fn)
+                    converted_calls.append({
+                        **tc_dict,
+                        "function": {
+                            **fn_dict,
+                            "arguments": parse_tool_arguments(fn_dict.get("arguments")),
+                        },
+                    })
+                native_message["tool_calls"] = converted_calls
+            elif role == "tool":
+                tool_call_id = native_message.pop("tool_call_id", None)
+                tool_name = tool_names_by_id.get(str(tool_call_id)) or native_message.get("name")
+                native_message.pop("name", None)
+                if isinstance(tool_name, str) and tool_name:
+                    native_message["tool_name"] = tool_name
+
+            content = native_message.get("content")
+            if isinstance(content, list):
+                text_parts: list[str] = []
+                images: list[str] = []
+                for block in cast(list[object], content):
+                    if not isinstance(block, dict):
+                        continue
+                    block_dict = cast(dict[str, Any], block)
+                    if block_dict.get("type") == "text" and isinstance(block_dict.get("text"), str):
+                        text_parts.append(block_dict["text"])
+                    elif block_dict.get("type") == "image_url":
+                        image_url = block_dict.get("image_url")
+                        if isinstance(image_url, dict):
+                            image_url = cast(dict[str, Any], image_url).get("url")
+                        if isinstance(image_url, str) and image_url.startswith("data:image/"):
+                            encoded = image_url.split(";base64,", 1)
+                            if len(encoded) == 2:
+                                base64.b64decode(encoded[1], validate=True)
+                                images.append(encoded[1])
+                native_message["content"] = "".join(text_parts)
+                if images:
+                    native_message["images"] = images
+            native_messages.append(native_message)
+
+        options: dict[str, Any] = {
+            "num_ctx": self._ollama_native_num_ctx(kwargs, provider_context),
+        }
+        if "temperature" in kwargs:
+            options["temperature"] = kwargs["temperature"]
+        max_tokens = kwargs.get("max_tokens", kwargs.get("max_completion_tokens"))
+        if max_tokens is not None:
+            options["num_predict"] = max_tokens
+
+        payload: dict[str, Any] = {
+            "model": kwargs["model"],
+            "messages": native_messages,
+            "stream": stream,
+            "options": options,
+        }
+        if kwargs.get("tools"):
+            payload["tools"] = kwargs["tools"]
+        return payload
+
+    @staticmethod
+    def _parse_ollama_native_response(data: dict[str, Any]) -> LLMResponse:
+        message = data.get("message") if isinstance(data.get("message"), dict) else {}
+        msg_dict = cast(dict[str, Any], message)
+        raw_calls = msg_dict.get("tool_calls") if isinstance(msg_dict.get("tool_calls"), list) else []
+        calls: list[ToolCallRequest] = []
+        for item in cast(list[object], raw_calls):
+            if not isinstance(item, dict):
+                continue
+            item_dict = cast(dict[str, Any], item)
+            function = item_dict.get("function")
+            if not isinstance(function, dict):
+                continue
+            fn_dict = cast(dict[str, Any], function)
+            name = fn_dict.get("name")
+            if not isinstance(name, str) or not name:
+                continue
+            calls.append(ToolCallRequest(
+                id=uuid.uuid4().hex,
+                name=name,
+                arguments=parse_tool_arguments(fn_dict.get("arguments", {})),
+            ))
+        prompt_tokens = data.get("prompt_eval_count")
+        output_tokens = data.get("eval_count")
+        usage = None
+        if isinstance(prompt_tokens, int) and isinstance(output_tokens, int):
+            usage = LLMUsage.reported(input_tokens=prompt_tokens, output_tokens=output_tokens)
+        content = msg_dict.get("content") if isinstance(msg_dict.get("content"), str) else None
+        thinking = msg_dict.get("thinking") if isinstance(msg_dict.get("thinking"), str) else None
+        return LLMResponse(
+            content=content,
+            tool_calls=calls,
+            finish_reason="tool_calls" if calls else "stop",
+            usage=usage,
+            reasoning_content=thinking,
+        )
+
+    async def _ollama_native_chat(
+        self,
+        kwargs: dict[str, Any],
+        *,
+        stream: bool,
+        provider_context: ProviderCallContext | None = None,
+        on_content_delta: Callable[[str], Awaitable[None]] | None = None,
+        on_thinking_delta: Callable[[str], Awaitable[None]] | None = None,
+        on_tool_call_delta: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+    ) -> LLMResponse:
+        url = self._ollama_native_chat_url()
+        payload = self._ollama_native_payload(
+            kwargs, stream=stream, provider_context=provider_context,
+        )
+        headers: dict[str, str] = {"Accept": "application/json"}
+        if self.api_key and self.api_key != "no-key":
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        idle_timeout_s = resolve_stream_idle_timeout_s()
+        client_kwargs: dict[str, Any] = {
+            "timeout": httpx.Timeout(idle_timeout_s, connect=10.0),
+        }
+        if self._proxy:
+            client_kwargs["proxy"] = self._proxy
+            client_kwargs["trust_env"] = False
+
+        async with httpx.AsyncClient(**client_kwargs) as http:
+            if not stream:
+                resp = await http.post(url, json=payload, headers=headers)
+                resp.raise_for_status()
+                data = resp.json()
+                if isinstance(data, dict) and data.get("error"):
+                    raise RuntimeError(str(data["error"]))
+                return self._parse_ollama_native_response(cast(dict[str, Any], data))
+
+            content_parts: list[str] = []
+            thinking_parts: list[str] = []
+            final: dict[str, Any] = {}
+            async with http.stream("POST", url, json=payload, headers=headers) as resp:
+                if resp.status_code >= 400:
+                    await resp.aread()
+                    resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line.strip():
+                        continue
+                    chunk = json.loads(line)
+                    if not isinstance(chunk, dict):
+                        continue
+                    chunk_dict = cast(dict[str, Any], chunk)
+                    if chunk_dict.get("error"):
+                        raise RuntimeError(str(chunk_dict["error"]))
+                    message = chunk_dict.get("message")
+                    if isinstance(message, dict):
+                        msg_dict = cast(dict[str, Any], message)
+                        delta_content = msg_dict.get("content")
+                        delta_thinking = msg_dict.get("thinking")
+                        if isinstance(delta_content, str) and delta_content:
+                            content_parts.append(delta_content)
+                            if on_content_delta:
+                                await on_content_delta(delta_content)
+                        if isinstance(delta_thinking, str) and delta_thinking:
+                            thinking_parts.append(delta_thinking)
+                            if on_thinking_delta:
+                                await on_thinking_delta(delta_thinking)
+                    final.update(chunk_dict)
+
+            parsed = self._parse_ollama_native_response(final)
+            if content_parts:
+                parsed.content = "".join(content_parts)
+            if thinking_parts:
+                parsed.reasoning_content = "".join(thinking_parts)
+            if on_tool_call_delta:
+                for index, tool_call in enumerate(parsed.tool_calls):
+                    await on_tool_call_delta({
+                        "index": index,
+                        "call_id": tool_call.id,
+                        "name": tool_call.name,
+                        "arguments_delta": json.dumps(tool_call.arguments, ensure_ascii=False),
+                    })
+            return parsed
+
     async def chat(
         self,
         messages: list[dict[str, Any]],
@@ -1828,10 +2098,23 @@ class OpenAICompatProvider(LLMProvider):
                 extra_headers=affinity,
             )
             kwargs = await prepare_inline_images(kwargs)
-            chat_raw = cast(
-                Any,
-                await client.chat.completions.create(**kwargs),
-            )
+            try:
+                chat_raw = cast(
+                    Any,
+                    await client.chat.completions.create(**kwargs),
+                )
+            except Exception as e:
+                if not self._is_ollama_context_fallback_candidate(e):
+                    raise
+                num_ctx = self._ollama_native_num_ctx(kwargs, provider_context)
+                logger.warning(
+                    "Ollama /v1/chat/completions rejected prompt length; "
+                    "retrying via native /api/chat with num_ctx={}",
+                    num_ctx,
+                )
+                return await self._ollama_native_chat(
+                    kwargs, stream=False, provider_context=provider_context,
+                )
             return self._parse(chat_raw)
         except Exception as e:
             return self._handle_error(e, spec=self._spec, api_base=self.api_base)
@@ -1891,10 +2174,28 @@ class OpenAICompatProvider(LLMProvider):
             kwargs["stream"] = True
             kwargs["timeout"] = idle_timeout_s
             kwargs["stream_options"] = {"include_usage": True}
-            chat_stream = cast(
-                Any,
-                await client.chat.completions.create(**kwargs),
-            )
+            try:
+                chat_stream = cast(
+                    Any,
+                    await client.chat.completions.create(**kwargs),
+                )
+            except Exception as e:
+                if not self._is_ollama_context_fallback_candidate(e):
+                    raise
+                num_ctx = self._ollama_native_num_ctx(kwargs, provider_context)
+                logger.warning(
+                    "Ollama /v1/chat/completions rejected prompt length; "
+                    "retrying via native /api/chat with num_ctx={}",
+                    num_ctx,
+                )
+                return await self._ollama_native_chat(
+                    kwargs,
+                    stream=True,
+                    provider_context=provider_context,
+                    on_content_delta=on_content_delta,
+                    on_thinking_delta=on_thinking_delta,
+                    on_tool_call_delta=on_tool_call_delta,
+                )
             chunks: list[Any] = []
             completed = False
             stream_iter: AsyncIterator[Any] = chat_stream.__aiter__()
