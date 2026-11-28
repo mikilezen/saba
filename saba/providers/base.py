@@ -374,6 +374,18 @@ class LLMProvider(ABC):
     )
     _RETRYABLE_STATUS_CODES = frozenset({408, 409, 429})
     _TRANSIENT_ERROR_KINDS = frozenset({"timeout", "connection"})
+    _CONTEXT_WINDOW_EXCEEDED_ERROR_TOKENS = frozenset({
+        "context_length_exceeded",
+        "model_context_window_exceeded",
+    })
+    _CONTEXT_WINDOW_EXCEEDED_TEXT_MARKERS = (
+        "longer than the context length",
+        "context_length_exceeded",
+        "maximum context length",
+        "exceeds the context",
+        "prompt is too long",
+        "input is too long",
+    )
     _NON_RETRYABLE_429_ERROR_TOKENS = frozenset({
         "insufficient_quota",
         "quota_exceeded",
@@ -837,6 +849,41 @@ class LLMProvider(ABC):
 
         content = (response.content or "").lower()
         return any(marker in content for marker in cls._NON_RETRYABLE_429_TEXT_MARKERS)
+
+    @classmethod
+    def is_context_window_exceeded_error(
+        cls,
+        *,
+        error_kind: str | None = None,
+        error_type: str | None = None,
+        error_code: str | None = None,
+        text: str | None = None,
+    ) -> bool:
+        """Detect context-window / prompt-length errors that won't clear on plain retry."""
+        if (error_kind or "").strip().lower() == "context_window_exceeded":
+            return True
+
+        type_token = cls._normalize_error_token(error_type)
+        code_token = cls._normalize_error_token(error_code)
+        if any(
+            token in cls._CONTEXT_WINDOW_EXCEEDED_ERROR_TOKENS
+            for token in (type_token, code_token)
+            if token is not None
+        ):
+            return True
+
+        lowered = (text or "").lower()
+        return any(marker in lowered for marker in cls._CONTEXT_WINDOW_EXCEEDED_TEXT_MARKERS)
+
+    @classmethod
+    def is_context_window_exceeded_response(cls, response: LLMResponse) -> bool:
+        """Detect context-window / prompt-length errors from a provider response."""
+        return cls.is_context_window_exceeded_error(
+            error_kind=response.error_kind,
+            error_type=response.error_type,
+            error_code=response.error_code,
+            text=response.content,
+        )
 
     @staticmethod
     def _normalize_error_token(value: Any) -> str | None:
