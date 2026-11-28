@@ -4,7 +4,10 @@ import {
   Check,
   CircleAlert,
   Copy,
+  FileText,
+  FolderPlus,
   KeyRound,
+  MessageSquare,
   PowerOff,
   RefreshCw,
   Search,
@@ -38,38 +41,30 @@ import type { SkillDetail, SkillSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useClient } from "@/providers/ClientProvider";
 
-type EthiopianSkill = {
-  name: string;
-  description: string;
-  example: string;
-};
+const SKILL_GUIDE_STEPS = [
+  {
+    title: "1. Enable skills",
+    description: "Toggle built-in or custom skills above to choose what Saba can use.",
+    Icon: Check,
+  },
+  {
+    title: "2. Add a SKILL.md",
+    description: "Create skills/<name>/SKILL.md in your workspace to add your own.",
+    Icon: FolderPlus,
+  },
+  {
+    title: "3. Ask in chat",
+    description: "Describe your task normally—Saba loads matching skill instructions.",
+    Icon: MessageSquare,
+  },
+] as const;
 
-const ETHIOPIAN_SKILLS: EthiopianSkill[] = [
-  ["agriculture", "Farming guidance", "What fertilizer is suitable?"],
-  ["banking", "Understand banking operations", "Explain this bank receipt"],
-  ["business", "Business research", "Find software companies in Addis"],
-  ["calendar", "Convert dates and holidays", "What is today in Ethiopian calendar?"],
-  ["culture", "Local customs and traditions", "Explain Meskel"],
-  ["currency", "Currency and financial calculations", "Convert 100 USD to ETB"],
-  ["education", "Support students", "Explain this university assignment"],
-  ["geography", "Local places and directions", "Tell me about Adama"],
-  ["government", "Explain public procedures", "How do I renew my passport?"],
-  ["healthcare", "Health information and service discovery", "Find a nearby hospital"],
-  ["jobs", "Search and prepare applications", "Find Python developer jobs"],
-  ["languages", "Understand local language and context", "Explain this in Afaan Oromoo"],
-  ["law", "Explain Ethiopian legal information", "Explain this Ethiopian employment law"],
-  ["news", "Understand and summarize local news", "Summarize today's news"],
-  ["payments", "Guide payment workflows", "Pay my electricity bill"],
-  ["recipes", "Ethiopian cooking", "How do I make shiro?"],
-  ["shopping", "Compare local products", "Find a laptop under 50,000 birr"],
-  ["telecom", "Understand airtime and packages", "Which data package is cheaper?"],
-  ["transport", "Plan journeys", "How do I get to Bole?"],
-  ["travel", "Tourism and travel planning", "Plan a Lalibela trip"],
-].map(([name, description, example]) => ({
-  name: `Ethiopian ${name}`,
-  description,
-  example,
-}));
+const SKILL_EXAMPLE = `---
+name: weekly-summary
+description: Summarize project updates every Friday.
+---
+
+Review recent notes and return 3 concise bullet points.`;
 
 export function SkillsCatalogSettings({ skills, loading = false, error = false }: {
   skills: SkillSummary[];
@@ -113,10 +108,6 @@ export function SkillsCatalogSettings({ skills, loading = false, error = false }
     },
   ].filter((group) => group.skills.length);
   const disabledCount = skills.filter((skill) => skill.enabled === false).length;
-  const visibleEthiopianSkills = ETHIOPIAN_SKILLS.filter((skill) =>
-    !normalizedQuery
-      || `${skill.name} ${skill.description} ${skill.example}`.toLowerCase().includes(normalizedQuery),
-  );
 
   return (
     <div className="settings-stack">
@@ -206,29 +197,37 @@ export function SkillsCatalogSettings({ skills, loading = false, error = false }
           )}
       </section>
 
-      {visibleEthiopianSkills.length ? (
-        <section className="overflow-hidden rounded-panel bg-red">
-          <div className="flex items-center gap-2 border-b border-border/45 px-4 py-3">
-            <h2 className="text-[13px] font-medium text-muted-foreground">
-              Ethiopian Skills
-            </h2>
-            <span className="text-[12px] tabular-nums text-muted-foreground/60">
-              {visibleEthiopianSkills.length}
-            </span>
-          </div>
-          <div className="grid gap-1 px-3 py-2 sm:px-4">
-            {visibleEthiopianSkills.map((skill) => (
-              <article key={skill.name} className="rounded-control px-2 py-2.5 settings-hover">
-                <h3 className="text-[13px] font-medium text-foreground">{skill.name}</h3>
-                <p className="text-[12.5px] leading-5 text-muted-foreground">{skill.description}</p>
-                <p className="text-[11.5px] leading-5 text-muted-foreground/75">
-                  Example: “{skill.example}”
+      <section className="overflow-hidden rounded-panel bg-red">
+        <div className="flex items-center gap-2 border-b border-border/45 px-4 py-3">
+          <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />
+          <h2 className="text-[13px] font-medium text-muted-foreground">
+            Skill guide
+          </h2>
+        </div>
+        <div className="space-y-3 p-4">
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {SKILL_GUIDE_STEPS.map(({ title, description, Icon }) => (
+              <div
+                key={title}
+                className="rounded-control border border-border/45 bg-background/60 p-3"
+              >
+                <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span>{title}</span>
+                </div>
+                <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+                  {description}
                 </p>
-              </article>
+              </div>
             ))}
           </div>
-        </section>
-      ) : null}
+          <Disclosure summary="Example SKILL.md" className="border-t border-border/35 pt-2">
+            <pre className="mt-2 overflow-x-auto rounded-control border border-border/45 bg-background/70 p-3 text-[11.5px] leading-5 text-muted-foreground">
+              <code>{SKILL_EXAMPLE}</code>
+            </pre>
+          </Disclosure>
+        </div>
+      </section>
 
       <SkillDetailSheet
         key={selectedSkill ? `${selectedSkill.source}:${selectedSkill.name}` : "closed"}
