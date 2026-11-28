@@ -132,30 +132,6 @@ const CHANNEL_PLUGINS: ChannelPluginInfo[] = [
     logoLayout: "tile",
   },
   {
-    name: "arsi-university",
-    displayName: "Arsi University",
-    description: "Education and research integration",
-    category: "H. Education and research",
-    logoUrl: "/new/arsi.png",
-    logoLayout: "tile",
-  },
-  {
-    name: "fdre-education-and-training-authority",
-    displayName: "FDRE Education and Training Authority",
-    description: "Education assessment and training services integration",
-    category: "H. Education and research",
-    logoUrl: "/new/download_(2).png",
-    logoLayout: "tile",
-  },
-  {
-    name: "ministry-of-education",
-    displayName: "Ministry of Education",
-    description: "National education services integration",
-    category: "H. Education and research",
-    logoUrl: "/new/ministry_of_education.jpg",
-    logoLayout: "tile",
-  },
-  {
     name: "ethiopian-electric-utility",
     displayName: "Ethiopian Electric Utility",
     description: "Government electricity and utility services integration",
@@ -250,59 +226,11 @@ const CHANNEL_PLUGINS: ChannelPluginInfo[] = [
     logoLayout: "tile",
   },
   {
-    name: "cbe",
-    displayName: "Commercial Bank of Ethiopia",
-    description: "Banking and financial services integration",
-    category: "Finance",
-    logoUrl: "/new/cbe_logo.png",
-    logoLayout: "tile",
-  },
-  {
-    name: "coop-bank-of-oromia",
-    displayName: "Coop Bank of Oromia",
-    description: "Banking and financial services integration",
-    category: "Finance",
-    logoUrl: "/new/images.png",
-    logoLayout: "tile",
-  },
-  {
-    name: "awash-ethiopian-bank",
-    displayName: "Awash Bank",
-    description: "Banking and financial services integration",
-    category: "Finance",
-    logoUrl: "/new/Awash_International_Bank.png",
-    logoLayout: "tile",
-  },
-  {
-    name: "ena",
-    displayName: "Ethiopian News Agency",
-    description: "News and media integration",
-    category: "Media",
-    logoUrl: "/new/ena_logo.png",
-    logoLayout: "tile",
-  },
-  {
     name: "ethio-jobs",
     displayName: "Ethio Jobs",
     description: "Jobs and employment integration",
     category: "Jobs",
     logoUrl: "/new/ethio_jobs_logo.jpg",
-    logoLayout: "tile",
-  },
-  {
-    name: "ethio-telecom",
-    displayName: "Ethio Telecom",
-    description: "Telecom and connectivity integration",
-    category: "Telecom",
-    logoUrl: "/new/ethio_telecom_logo.jpg",
-    logoLayout: "tile",
-  },
-  {
-    name: "fana",
-    displayName: "Fana",
-    description: "News and media integration",
-    category: "Media",
-    logoUrl: "/new/fana_logo.jpg",
     logoLayout: "tile",
   },
   {
@@ -330,27 +258,11 @@ const CHANNEL_PLUGINS: ChannelPluginInfo[] = [
     logoLayout: "tile",
   },
   {
-    name: "safaricom",
-    displayName: "Safaricom",
-    description: "Telecom and connectivity integration",
-    category: "Telecom",
-    logoUrl: "/new/safaricom_logo.jpg",
-    logoLayout: "tile",
-  },
-  {
     name: "sheger-bus",
     displayName: "Sheger Bus",
     description: "Public transport integration",
     category: "Transport",
     logoUrl: "/new/sheger_bus_logo.png",
-    logoLayout: "tile",
-  },
-  {
-    name: "zmall",
-    displayName: "Zmall",
-    description: "Shopping and marketplace integration",
-    category: "Shopping",
-    logoUrl: "/new/zmall_logo.png",
     logoLayout: "tile",
   },
 ];
@@ -824,6 +736,8 @@ function ChannelPluginCatalogRow({
   plugin: ChannelPluginInfo;
   showBrandLogos: boolean;
 }) {
+  const { t } = useTranslation();
+  const comingSoonLabel = t("settings.mcp.comingSoon", { defaultValue: "Coming soon" });
   return (
     <article className="apps-catalog-row group flex min-w-0 items-center gap-3 rounded-control px-3 py-3 transition-colors settings-hover">
       <div className={cn(
@@ -853,12 +767,10 @@ function ChannelPluginCatalogRow({
         ) : null}
       </div>
       <AppsActionButton
-        ariaLabel={`${plugin.displayName}: Coming soon`}
-        title="Coming soon"
+        ariaLabel={`${plugin.displayName}: ${comingSoonLabel}`}
+        visibleLabel={comingSoonLabel}
         disabled
-      >
-        <Plus className="h-4 w-4" aria-hidden />
-      </AppsActionButton>
+      />
     </article>
   );
 }
