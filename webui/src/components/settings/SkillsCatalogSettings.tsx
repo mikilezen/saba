@@ -43,18 +43,24 @@ import { useClient } from "@/providers/ClientProvider";
 
 const SKILL_GUIDE_STEPS = [
   {
-    title: "1. Enable skills",
-    description: "Toggle built-in or custom skills above to choose what Saba can use.",
+    titleKey: "settings.skills.guideStep1Title",
+    defaultTitle: "1. Enable skills",
+    descKey: "settings.skills.guideStep1Desc",
+    defaultDesc: "Toggle built-in or custom skills above to choose what Saba can use.",
     Icon: Check,
   },
   {
-    title: "2. Add a SKILL.md",
-    description: "Create skills/<name>/SKILL.md in your workspace to add your own.",
+    titleKey: "settings.skills.guideStep2Title",
+    defaultTitle: "2. Add a SKILL.md",
+    descKey: "settings.skills.guideStep2Desc",
+    defaultDesc: "Create skills/<name>/SKILL.md in your workspace to add your own.",
     Icon: FolderPlus,
   },
   {
-    title: "3. Ask in chat",
-    description: "Describe your task normally—Saba loads matching skill instructions.",
+    titleKey: "settings.skills.guideStep3Title",
+    defaultTitle: "3. Ask in chat",
+    descKey: "settings.skills.guideStep3Desc",
+    defaultDesc: "Describe your task normally—Saba loads matching skill instructions.",
     Icon: MessageSquare,
   },
 ] as const;
@@ -201,27 +207,30 @@ export function SkillsCatalogSettings({ skills, loading = false, error = false }
         <div className="flex items-center gap-2 border-b border-border/45 px-4 py-3">
           <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />
           <h2 className="text-[13px] font-medium text-muted-foreground">
-            Skill guide
+            {t("settings.skills.guideTitle", { defaultValue: "Skill guide" })}
           </h2>
         </div>
         <div className="space-y-3 p-4">
           <div className="grid gap-2.5 sm:grid-cols-3">
-            {SKILL_GUIDE_STEPS.map(({ title, description, Icon }) => (
+            {SKILL_GUIDE_STEPS.map(({ titleKey, defaultTitle, descKey, defaultDesc, Icon }) => (
               <div
-                key={title}
+                key={titleKey}
                 className="rounded-control border border-border/45 bg-background/60 p-3"
               >
                 <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
                   <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span>{title}</span>
+                  <span>{t(titleKey, { defaultValue: defaultTitle })}</span>
                 </div>
                 <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-                  {description}
+                  {t(descKey, { defaultValue: defaultDesc })}
                 </p>
               </div>
             ))}
           </div>
-          <Disclosure summary="Example SKILL.md" className="border-t border-border/35 pt-2">
+          <Disclosure
+            summary={t("settings.skills.guideExampleTitle", { defaultValue: "Example SKILL.md" })}
+            className="border-t border-border/35 pt-2"
+          >
             <pre className="mt-2 overflow-x-auto rounded-control border border-border/45 bg-background/70 p-3 text-[11.5px] leading-5 text-muted-foreground">
               <code>{SKILL_EXAMPLE}</code>
             </pre>

@@ -1879,7 +1879,15 @@
       "unavailableReasonLabel": "What's missing",
       "rawInstructions": "Raw SKILL.md",
       "rawInstructionsEmpty": "No skill file content available.",
-      "detailDescription": "Details for {{name}}."
+      "detailDescription": "Details for {{name}}.",
+      "guideTitle": "Skill guide",
+      "guideStep1Title": "1. Enable skills",
+      "guideStep1Desc": "Toggle built-in or custom skills above to choose what Saba can use.",
+      "guideStep2Title": "2. Add a SKILL.md",
+      "guideStep2Desc": "Create skills/<name>/SKILL.md in your workspace to add your own.",
+      "guideStep3Title": "3. Ask in chat",
+      "guideStep3Desc": "Describe your task normally—Saba loads matching skill instructions.",
+      "guideExampleTitle": "Example SKILL.md"
     },
     "voice": {
       "selectProvider": "Select provider",
