@@ -498,6 +498,7 @@ class OpenAICompatProvider(LLMProvider):
         model_api: ModelAPICapabilities | None = None,
         extra_query: dict[str, str] | None = None,
         proxy: str | None = None,
+        ollama_use_gpu: bool = True,
         provider_name: str = "openai",
     ):
         super().__init__(api_key, api_base, provider_name=provider_name)
@@ -511,6 +512,7 @@ class OpenAICompatProvider(LLMProvider):
         )
         self._extra_query = extra_query or {}
         self._proxy = proxy or None
+        self._ollama_use_gpu = ollama_use_gpu
         self._responses = ResponsesBackend()
 
         effective_base = api_base or (spec.default_api_base if spec else None) or None
@@ -1933,6 +1935,8 @@ class OpenAICompatProvider(LLMProvider):
         options: dict[str, Any] = {
             "num_ctx": self._ollama_native_num_ctx(kwargs, provider_context),
         }
+        if not self._ollama_use_gpu:
+            options["num_gpu"] = 0
         if "temperature" in kwargs:
             options["temperature"] = kwargs["temperature"]
         max_tokens = kwargs.get("max_tokens", kwargs.get("max_completion_tokens"))
@@ -2082,6 +2086,19 @@ class OpenAICompatProvider(LLMProvider):
         tool_choice: str | dict[str, Any] | None = None,
         provider_context: ProviderCallContext | None = None,
     ) -> LLMResponse:
+        if self._spec and self._spec.name == "ollama" and not self._ollama_use_gpu:
+            try:
+                kwargs = self._build_kwargs(
+                    messages, tools, model, max_tokens, temperature,
+                    reasoning_effort, tool_choice,
+                )
+                kwargs = await prepare_inline_images(kwargs)
+                return await self._ollama_native_chat(
+                    kwargs, stream=False, provider_context=provider_context,
+                )
+            except Exception as e:
+                return self._handle_error(e, spec=self._spec, api_base=self.api_base)
+
         client = await self._ensure_client()
         affinity = self._opencode_affinity_headers(provider_context)
         try:
@@ -2146,6 +2163,24 @@ class OpenAICompatProvider(LLMProvider):
         on_tool_call_delta: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
         provider_context: ProviderCallContext | None = None,
     ) -> LLMResponse:
+        if self._spec and self._spec.name == "ollama" and not self._ollama_use_gpu:
+            try:
+                kwargs = self._build_kwargs(
+                    messages, tools, model, max_tokens, temperature,
+                    reasoning_effort, tool_choice,
+                )
+                kwargs = await prepare_inline_images(kwargs)
+                return await self._ollama_native_chat(
+                    kwargs,
+                    stream=True,
+                    provider_context=provider_context,
+                    on_content_delta=on_content_delta,
+                    on_thinking_delta=on_thinking_delta,
+                    on_tool_call_delta=on_tool_call_delta,
+                )
+            except Exception as e:
+                return self._handle_error(e, spec=self._spec, api_base=self.api_base)
+
         client = await self._ensure_client()
         idle_timeout_s = resolve_stream_idle_timeout_s()
         affinity = self._opencode_affinity_headers(provider_context)

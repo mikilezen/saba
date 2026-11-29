@@ -457,6 +457,7 @@ export function useModelSettingsActions({
       }
       for (const field of provider.advanced_fields ?? []) {
         if (field === "use_proxy") update.use_proxy = providerForm.useProxy;
+        if (field === "use_gpu") update.use_gpu = providerForm.useGpu;
         if (field === "extra_headers") {
           update.extraHeaders = providerForm.extraHeaders.trim();
         }

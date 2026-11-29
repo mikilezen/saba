@@ -1383,7 +1383,11 @@
       "capabilityXSearch": "ምድላይ X",
       "capabilityXSearchHelp": "ዝድገፉ ሞዴላት Grok ንX ክደልዩ ይኽእሉ።\n\nዝድገፉ ሞዴላት Grok ብxAI ዝተኣናገድ X Search ክጥቀሙ ፍቐዱ። ንጥፈት ምድላይ ኣብ ዕላል ይረአ።",
       "capabilityOpenAISearch": "ምድላይ መርበብ OpenAI",
-      "capabilityOpenAISearchHelp": "ዝድገፉ ሞዴላት መርበብ ክደልዩ ይኽእሉ።\n\nዝሰማምዑ ሞዴላት Responses API መርበብ ክደልዩ ፍቐዱ። ንጥፈት ምድላይ ኣብ ዕላል ይረአ።"
+      "capabilityOpenAISearchHelp": "ዝድገፉ ሞዴላት መርበብ ክደልዩ ይኽእሉ።\n\nዝሰማምዑ ሞዴላት Responses API መርበብ ክደልዩ ፍቐዱ። ንጥፈት ምድላይ ኣብ ዕላል ይረአ።",
+      "useGpu": "GPU ተጠቐም",
+      "gpuDetectedName": "GPU ተረኺቡ: {{name}}። CPU ጥራይ ንምጥቃም ምልክት ኣልዕል።",
+      "gpuDetected": "GPU ይርከብ። CPU ጥራይ ንምጥቃም ምልክት ኣልዕል።",
+      "gpuUnavailable": "ኣብዚ ሆስት GPU ኣይተረኽበን። CPU ጥራይ ንምጥቃም ምልክት ኣልዕል።"
     },
     "legal": {
       "thirdPartyBrands": "ስማት ፍርያት፣ ኣርማታትን ብራንድታትን ንብረት ወነንቶም እዮም። ምጥቃሙ ንመለለዪ ጥራይ እዩ፣ ደገፍ ኣየመልክትን።"

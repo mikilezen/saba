@@ -11,11 +11,15 @@ dependency on the WebSocket transport.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import math
 import os
+import platform
 import re
 import secrets
+import shutil
+import subprocess
 import time
 from contextlib import suppress
 from dataclasses import dataclass
@@ -147,6 +151,8 @@ def _provider_config_updates(query: QueryParams) -> dict[str, Any]:
 
     if query_has_alias(query, "use_proxy", "useProxy"):
         updates["use_proxy"] = parse_bool(query_first_alias(query, "use_proxy", "useProxy") or "", "use_proxy")
+    if query_has_alias(query, "use_gpu", "useGpu"):
+        updates["use_gpu"] = parse_bool(query_first_alias(query, "use_gpu", "useGpu") or "", "use_gpu")
 
     for snake, camel in (
         ("extra_headers", "extraHeaders"),
@@ -343,6 +349,47 @@ def resolve_settings_provider(
     return None
 
 
+@functools.lru_cache(maxsize=1)
+def _detect_gpu_availability() -> tuple[bool, str | None]:
+    """Check whether a local GPU is available for Ollama."""
+    if platform.system() == "Darwin" and platform.machine() == "arm64":
+        return True, "Apple Silicon GPU"
+    nvidia_smi = shutil.which("nvidia-smi")
+    if nvidia_smi:
+        try:
+            proc = subprocess.run(
+                [nvidia_smi, "--query-gpu=name", "--format=csv,noheader"],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                check=False,
+            )
+            if proc.returncode == 0:
+                first_gpu = next(
+                    (line.strip() for line in proc.stdout.splitlines() if line.strip()),
+                    None,
+                )
+                if first_gpu:
+                    return True, first_gpu
+        except (OSError, subprocess.SubprocessError):
+            pass
+    rocm_smi = shutil.which("rocm-smi")
+    if rocm_smi:
+        try:
+            proc = subprocess.run(
+                [rocm_smi, "--showproductname"],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                check=False,
+            )
+            if proc.returncode == 0:
+                return True, "AMD ROCm GPU"
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False, None
+
+
 def _provider_advanced_field_names(name: str, spec: Any) -> list[str]:
     fields: list[str] = []
     if spec.backend in {"openai_compat", "anthropic"}:
@@ -351,6 +398,8 @@ def _provider_advanced_field_names(name: str, spec: Any) -> list[str]:
         fields.append("extra_body")
     if spec.backend in {"openai_compat", "anthropic"}:
         fields.extend(("extra_query", "use_proxy"))
+    if spec.name == "ollama":
+        fields.append("use_gpu")
     if spec.name in _OAUTH_PROXY_PROVIDERS and "use_proxy" not in fields:
         fields.append("use_proxy")
     if spec.backend == "bedrock":
@@ -401,7 +450,12 @@ def _provider_settings_row(
         "region": getattr(provider_config, "region", None),
         "profile": getattr(provider_config, "profile", None),
         "use_proxy": provider_config.use_proxy,
+        "use_gpu": provider_config.use_gpu,
     }
+    if spec.name == "ollama":
+        gpu_available, gpu_name = _detect_gpu_availability()
+        row["gpu_available"] = gpu_available
+        row["gpu_name"] = gpu_name
     if oauth_status is not None:
         row["oauth_account"] = oauth_status["account"]
         row["oauth_expires_at"] = oauth_status["expires_at"]
