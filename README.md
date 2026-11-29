@@ -6,8 +6,12 @@ Connect your own model provider or local model server, then use Saba from the br
 
 [What it does](#what-saba-does) · [Quick start](#quick-start) · [Screens](#webui-screens) · [Architecture](#how-it-works) · [Docs](#documentation-and-support) · [Issues](https://github.com/mikilezen/saba/issues)
 
-<p align="center">
+<!-- <p align="center">
   <img src="./images/logo.png" alt="Saba AI" width="360">
+</p> -->
+
+<p align="center">
+  <img src="./images/saba_mascot.gif" alt="Saba mascot" width="140">
 </p>
 
 <p align="center">
