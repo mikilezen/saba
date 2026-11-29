@@ -1432,11 +1432,14 @@ export function ThreadShell({
     <div className="saba-hero-empty flex w-full flex-col items-center text-center animate-in fade-in-0 slide-in-from-bottom-2 [animation-duration:220ms] motion-reduce:animate-none">
       <img
         className="saba-hero-mascot select-none object-contain"
-        src="/brand/saba_mark.svg"
+        src="/brand/saba-slime.gif"
         alt=""
         aria-hidden="true"
         draggable={false}
       />
+      <h1 className="mt-2 select-none text-5xl font-extralight tracking-[-0.04em] text-foreground/90 sm:text-6xl">
+        {t("app.brand", { defaultValue: "saba" })}
+      </h1>
       <HeroGreeting text={t(heroGreetingKey)} />
       <div className="hero-privacy-note">
         <ShieldCheck aria-hidden="true" />
