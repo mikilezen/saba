@@ -1383,7 +1383,11 @@
       "capabilityXSearch": "X Search",
       "capabilityXSearchHelp": "Supported Grok models can search X.\n\nAllow supported Grok models to use xAI-hosted X Search. Search activity appears in chat.",
       "capabilityOpenAISearch": "OpenAI web search",
-      "capabilityOpenAISearchHelp": "Supported models can search the web.\n\nAllow compatible Responses API models to search the web. Search activity appears in chat."
+      "capabilityOpenAISearchHelp": "Supported models can search the web.\n\nAllow compatible Responses API models to search the web. Search activity appears in chat.",
+      "useGpu": "Use GPU",
+      "gpuDetectedName": "GPU detected: {{name}}. Uncheck to force CPU-only mode.",
+      "gpuDetected": "GPU available. Uncheck to force CPU-only mode.",
+      "gpuUnavailable": "No GPU detected on this host. Uncheck to force CPU-only mode."
     },
     "legal": {
       "thirdPartyBrands": "Product names, logos, and brands are property of their respective owners. Use is for identification only and does not imply endorsement."

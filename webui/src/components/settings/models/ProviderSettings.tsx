@@ -691,6 +691,7 @@ export function ProvidersSettings({
       apiKey
       || apiBase
       || form.useProxy
+      || (advancedFields.includes("use_gpu") && !form.useGpu)
       || form.extraHeaders.trim()
       || form.extraBody.trim()
       || form.extraQuery.trim()
@@ -906,6 +907,37 @@ export function ProvidersSettings({
                     className="h-9 rounded-full text-[13px]"
                   />
                 </label>
+                {advancedFields.includes("use_gpu") ? (
+                  <label className="flex items-start gap-3 rounded-control border border-border/45 bg-muted/20 px-3 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.useGpu}
+                      onChange={(event) =>
+                        onChangeProviderForm(provider.name, { useGpu: event.target.checked })
+                      }
+                      className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+                    />
+                    <span className="min-w-0 flex-1 space-y-0.5">
+                      <span className="block text-[13px] font-medium text-foreground">
+                        {t("settings.providers.useGpu", { defaultValue: "Use GPU" })}
+                      </span>
+                      <span className="block text-[12px] text-muted-foreground">
+                        {provider.gpu_available
+                          ? provider.gpu_name
+                            ? t("settings.providers.gpuDetectedName", {
+                                name: provider.gpu_name,
+                                defaultValue: "GPU detected: {{name}}. Uncheck to force CPU-only mode.",
+                              })
+                            : t("settings.providers.gpuDetected", {
+                                defaultValue: "GPU available. Uncheck to force CPU-only mode.",
+                              })
+                          : t("settings.providers.gpuUnavailable", {
+                              defaultValue: "No GPU detected on this host. Uncheck to force CPU-only mode.",
+                            })}
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
                 <ProviderRequestOptions
                   providerName={provider.name}
                   apiConfigurable={provider.provider_api_configurable === true}

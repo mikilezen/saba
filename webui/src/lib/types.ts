@@ -752,11 +752,15 @@ export interface SettingsPayload {
     oauth_expires_at?: number | null;
     oauth_login_supported?: boolean;
     use_proxy?: boolean;
+    use_gpu?: boolean;
+    gpu_available?: boolean;
+    gpu_name?: string | null;
     advanced_fields?: Array<
       | "extra_headers"
       | "extra_body"
       | "extra_query"
       | "use_proxy"
+      | "use_gpu"
       | "thinking_style"
       | "region"
       | "profile"
@@ -1383,6 +1387,7 @@ export interface ProviderSettingsUpdate {
   apiBase?: string;
   api?: ModelAPIConfig | null;
   use_proxy?: boolean;
+  use_gpu?: boolean;
   extraHeaders?: string;
   extraBody?: string;
   extraQuery?: string;
@@ -1397,6 +1402,7 @@ export interface ProviderCreationUpdate {
   apiBase: string;
   api?: ModelAPIConfig | null;
   use_proxy?: boolean;
+  use_gpu?: boolean;
   extraHeaders?: string;
   extraBody?: string;
   extraQuery?: string;

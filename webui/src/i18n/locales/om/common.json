@@ -1383,7 +1383,11 @@
       "capabilityXSearch": "Barbaacha X",
       "capabilityXSearchHelp": "Moodeeloonni Grok deeggaraman X barbaaduu danda'u.\n\nMoodeeloonni Grok deeggaraman X Search xAI dhaan kennamu akka fayyadaman hayyamaa. Sochiin barbaachaa marii keessatti mul'ata.",
       "capabilityOpenAISearch": "Barbaacha weebii OpenAI",
-      "capabilityOpenAISearchHelp": "Moodeeloonni deeggaraman weebii barbaaduu danda'u.\n\nMoodeeloonni Responses API walsiman weebii akka barbaadan hayyamaa. Sochiin barbaachaa marii keessatti mul'ata."
+      "capabilityOpenAISearchHelp": "Moodeeloonni deeggaraman weebii barbaaduu danda'u.\n\nMoodeeloonni Responses API walsiman weebii akka barbaadan hayyamaa. Sochiin barbaachaa marii keessatti mul'ata.",
+      "useGpu": "GPU fayyadami",
+      "gpuDetectedName": "GPU argameera: {{name}}. CPU qofa fayyadamuuf mallattoo kaasi.",
+      "gpuDetected": "GPU ni argama. CPU qofa fayyadamuuf mallattoo kaasi.",
+      "gpuUnavailable": "Hostii kana irratti GPU hin argamne. CPU qofa fayyadamuuf mallattoo kaasi."
     },
     "legal": {
       "thirdPartyBrands": "Maqaawwan oomishaa, asxaawwanii fi maqaan daldalaa qabeenya abbootii isaanii ti. Itti fayyadamni adda baasuuf qofa malee deeggarsa hin agarsiisu."

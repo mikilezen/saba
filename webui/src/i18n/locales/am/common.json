@@ -1383,7 +1383,11 @@
       "capabilityXSearch": "የX ፍለጋ",
       "capabilityXSearchHelp": "የሚደገፉ የGrok ሞዴሎች Xን መፈለግ ይችላሉ።\n\nየሚደገፉ የGrok ሞዴሎች በxAI የሚስተናገደውን X Search እንዲጠቀሙ ይፍቀዱ። የፍለጋ እንቅስቃሴ በውይይት ውስጥ ይታያል።",
       "capabilityOpenAISearch": "የOpenAI ድር ፍለጋ",
-      "capabilityOpenAISearchHelp": "የሚደገፉ ሞዴሎች ድርን መፈለግ ይችላሉ።\n\nተኳኋኝ የResponses API ሞዴሎች ድርን እንዲፈልጉ ይፍቀዱ። የፍለጋ እንቅስቃሴ በውይይት ውስጥ ይታያል።"
+      "capabilityOpenAISearchHelp": "የሚደገፉ ሞዴሎች ድርን መፈለግ ይችላሉ።\n\nተኳኋኝ የResponses API ሞዴሎች ድርን እንዲፈልጉ ይፍቀዱ። የፍለጋ እንቅስቃሴ በውይይት ውስጥ ይታያል።",
+      "useGpu": "GPU ተጠቀም",
+      "gpuDetectedName": "GPU ተገኝቷል፦ {{name}}። CPU ብቻ ለመጠቀም ምልክቱን ያንሱ።",
+      "gpuDetected": "GPU ይገኛል። CPU ብቻ ለመጠቀም ምልክቱን ያንሱ።",
+      "gpuUnavailable": "በዚህ ማሽን ላይ GPU አልተገኘም። CPU ብቻ ለመጠቀም ምልክቱን ያንሱ።"
     },
     "legal": {
       "thirdPartyBrands": "የምርት ስሞች፣ አርማዎች እና ብራንዶች የየባለቤቶቻቸው ንብረት ናቸው። አጠቃቀሙ ለመለየት ብቻ ሲሆን ድጋፍን አያመለክትም።"
